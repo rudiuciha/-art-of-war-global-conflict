@@ -17,12 +17,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Import project and prepare export templates
+      - name: Install Java and Android export templates
         run: |
-          mkdir -p build
+          apt-get update
+          apt-get install -y openjdk-17-jdk wget unzip
+          export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+          echo "JAVA_HOME=$JAVA_HOME"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O /tmp/godot-templates.tpz
+          unzip -oj /tmp/godot-templates.tpz "templates/android_debug.apk" "templates/android_release.apk" -d "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          mkdir -p "$HOME/.config/godot"
+          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" || true
+
+      - name: Import project
+        run: |
           godot --headless --editor --path . --quit
 
       - name: Export Android APK
+        env:
+          JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
         run: |
           godot --headless --path . --export-debug "Android" build/art-of-war-global-conflict.apk
 
