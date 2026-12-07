@@ -8,6 +8,9 @@ var credits := 1000
 var base_hp := 1000
 var enemy_base_hp := 1000
 var status_label: Label
+var mission_over := false
+var enemy_attack_timer := 0.0
+var income_timer := 0.0
 
 const BLUE := Color("#35b9ff")
 const RED := Color("#f05252")
@@ -139,7 +142,62 @@ func _process(delta):
             credits += 50
             update_hud()
 
+    if mission_over:
+        return
+
+    # AI musuh bergerak menuju markas pemain
+    for enemy in enemies:
+        var direction: Vector2 = Vector2(120,350) - enemy["pos"]
+        if direction.length() > 85:
+            enemy["pos"] += direction.normalized() * 38.0 * delta
+        else:
+            base_hp = maxf(0.0, base_hp - 12.0 * delta)
+
+    # Kredit bertambah setiap beberapa detik
+    income_timer += delta
+    if income_timer >= 5.0:
+        income_timer = 0.0
+        credits += 25
+        update_hud()
+
+    # Pasukan dapat menyerang markas musuh
+    for unit in soldiers:
+        if unit["pos"].distance_to(Vector2(1160,350)) < 105:
+            enemy_base_hp = maxf(0.0, enemy_base_hp - 20.0 * delta)
+
+    if enemy_base_hp <= 0:
+        finish_mission(true)
+    elif base_hp <= 0:
+        finish_mission(false)
+
     queue_redraw()
+
+func finish_mission(won: bool):
+    mission_over = true
+    var layer = CanvasLayer.new()
+    add_child(layer)
+
+    var panel = Panel.new()
+    panel.position = Vector2(340,230)
+    panel.size = Vector2(600,240)
+    layer.add_child(panel)
+
+    var title = Label.new()
+    title.text = "MISI BERHASIL!" if won else "MARKAS TELAH JATUH!"
+    title.position = Vector2(40,35)
+    title.size = Vector2(520,70)
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size",32)
+    panel.add_child(title)
+
+    var retry = Button.new()
+    retry.text = "ULANGI PERTEMPURAN"
+    retry.position = Vector2(150,135)
+    retry.size = Vector2(300,60)
+    retry.pressed.connect(func(): get_tree().reload_current_scene())
+    panel.add_child(retry)
+
+    update_hud()
 
 func _draw():
     draw_rect(Rect2(0,0,1280,720),Color("#344b36"))
